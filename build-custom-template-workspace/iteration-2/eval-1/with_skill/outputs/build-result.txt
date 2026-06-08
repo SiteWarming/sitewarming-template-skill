@@ -1,5 +1,0 @@
-PASS
-
-astro build:original completed successfully — server built, prerendering completed, Complete!
-Template slug: evaltest-lumen
-Deliver curls intentionally SKIPPED per TEST OVERRIDE.

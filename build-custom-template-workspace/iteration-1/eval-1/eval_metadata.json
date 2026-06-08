@@ -1,6 +1,0 @@
-{"eval_id":1,"eval_name":"lumen-studio-austere","prompt":"Build custom template evaltest-lumen from acme-tours.md design; steps 1-5 only.","assertions":[
-{"text":"src/templates/evaltest-lumen/ has Layout.astro, BlogList.astro, BlogPost.astro"},
-{"text":"page shim src/pages/evaltest-lumen.astro written"},
-{"text":"template-registry.ts TEMPLATE_ROUTES contains evaltest-lumen route"},
-{"text":"npm run build:original exits 0"},
-{"text":"blog dispatch wired in src/pages/blog.astro AND src/pages/blog/[slug].astro (else blog routes fall back to default)"}]}

@@ -1,3 +1,5 @@
 *.local.md
 node_modules/
 .DS_Store
+# eval scratch — not part of the shipped plugin
+build-custom-template-workspace/

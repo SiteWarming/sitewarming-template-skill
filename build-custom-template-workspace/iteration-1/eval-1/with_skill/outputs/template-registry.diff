@@ -1,7 +1,0 @@
---- a/src/lib/template-registry.ts
-+++ b/src/lib/template-registry.ts
-@@ TEMPLATE_ROUTES map @@
-   // ─── Org-private templates ──────────────────────────────────────────
-   'vatsalorg-1': '/vatsalorg-1',
-+  'evaltest-lumen': '/evaltest-lumen',
- };
