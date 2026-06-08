@@ -1,0 +1,118 @@
+---
+// ─── EvaltestLumenBlogList ────────────────────────────────────────────────
+// /blog body for the "Lumen Studio" (evaltest-lumen) custom template.
+//
+// Mirrors the austere brand of Layout.astro:
+//   - Near-black background, white text, single muted gold accent
+//   - Posts rendered as a simple text list (date + title), not cards
+//   - Thin / light weight headings, wide uppercase letter-spacing on labels
+//   - No gradients, no shadows, no rounded cards
+
+import type { BlogPost } from '../../utils/blogUtils';
+
+interface ThemeTokens {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
+interface Props {
+  posts: BlogPost[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  } | null;
+  themeTokens: ThemeTokens;
+  displayDomainName: string;
+}
+
+const { posts, pagination, displayDomainName } = Astro.props;
+
+const BG = '#0B0B0C';
+const INK = '#FFFFFF';
+const GOLD = '#C9A24B';
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+---
+
+<main
+  style={`background-color: ${BG}; color: ${INK}; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; min-height: 100vh;`}
+>
+  {/* Minimal header */}
+  <section class="px-6 pt-32 pb-16 text-center">
+    <p class="text-xs uppercase mb-6" style={`letter-spacing: 0.4em; color: ${GOLD};`}>
+      Journal
+    </p>
+    <h1
+      class="font-light uppercase"
+      style="font-weight: 200; letter-spacing: 0.28em; font-size: clamp(1.6rem, 4vw, 2.6rem);"
+    >
+      {displayDomainName}
+    </h1>
+  </section>
+
+  {posts.length === 0 ? (
+    <section class="px-6 pb-32 text-center">
+      <p class="text-sm uppercase" style="letter-spacing: 0.25em; color: rgba(255,255,255,0.45);">
+        No entries yet
+      </p>
+    </section>
+  ) : (
+    <section class="px-6 pb-32">
+      <div class="max-w-3xl mx-auto">
+        <ul>
+          {posts.map((post) => (
+            <li style="border-top: 1px solid rgba(255,255,255,0.08);">
+              <a href={`/blog/${post.slug}`} class="flex items-baseline gap-6 py-5 group">
+                <span
+                  class="text-xs uppercase flex-shrink-0 w-28"
+                  style="letter-spacing: 0.18em; color: rgba(255,255,255,0.4);"
+                >
+                  {formatDate(post.publishedAt) || '—'}
+                </span>
+                <span
+                  class="font-light"
+                  style="font-weight: 300; font-size: 1.05rem; transition: color 0.2s;"
+                  onmouseover={`this.style.color='${GOLD}'`}
+                  onmouseout="this.style.color=''"
+                >
+                  {post.title}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        {/* Pagination — understated text links */}
+        {pagination && pagination.totalPages > 1 && (
+          <div
+            class="mt-16 flex items-center justify-between text-xs uppercase"
+            style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 2rem; letter-spacing: 0.25em;"
+          >
+            {pagination.hasPreviousPage ? (
+              <a href={`/blog?page=${pagination.page - 1}`} style={`color: ${GOLD};`}>← Previous</a>
+            ) : (
+              <span style="color: rgba(255,255,255,0.25);">← Previous</span>
+            )}
+            <span style="color: rgba(255,255,255,0.4);">
+              {pagination.page} / {pagination.totalPages}
+            </span>
+            {pagination.hasNextPage ? (
+              <a href={`/blog?page=${pagination.page + 1}`} style={`color: ${GOLD};`}>Next →</a>
+            ) : (
+              <span style="color: rgba(255,255,255,0.25);">Next →</span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+</main>

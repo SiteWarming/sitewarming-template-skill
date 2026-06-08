@@ -1,0 +1,13 @@
+{
+  "name": "sitewarming-template-tools",
+  "owner": {
+    "name": "SiteWarming"
+  },
+  "plugins": [
+    {
+      "name": "sitewarming-template-tools",
+      "source": "./",
+      "description": "Build and deliver org-private custom astro templates from a customer design.md."
+    }
+  ]
+}

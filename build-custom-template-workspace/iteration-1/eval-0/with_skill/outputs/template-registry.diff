@@ -1,0 +1,12 @@
+diff --git a/src/lib/template-registry.ts b/src/lib/template-registry.ts
+index dfd9ba7..36da704 100644
+--- a/src/lib/template-registry.ts
++++ b/src/lib/template-registry.ts
+@@ -37,6 +37,7 @@ const TEMPLATE_ROUTES: Record<string, string> = {
+   enterprise:   '/enterprise',
+   // ─── Org-private templates ──────────────────────────────────────────
+   'vatsalorg-1': '/vatsalorg-1',
++  'evaltest-acme': '/evaltest-acme',
+ };
+ 
+ export function isValidTemplateVersion(id: string): id is TemplateVariantId {

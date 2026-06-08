@@ -1,0 +1,23 @@
+PASS
+
+Template slug: evaltest-acme
+Command: npm run build:original  (astro build)
+Repo: build-custom-template-workspace/worktrees/i2-e0
+
+Result: build completed successfully.
+  - Server built in 4.80s
+  - [build] Complete!
+  - No errors. (Pre-existing non-blocking warnings only: baseline-browser-mapping
+    data age, browserslist data age, Cloudflare sharp-at-runtime notice, and an
+    empty PurchaseModal script chunk — none related to the new template.)
+
+Files authored / wired:
+  - src/templates/evaltest-acme/Layout.astro      (new)
+  - src/templates/evaltest-acme/BlogList.astro    (new)
+  - src/templates/evaltest-acme/BlogPost.astro    (new)
+  - src/pages/evaltest-acme.astro                 (new page shim)
+  - src/pages/blog.astro                          (import + dispatch block)
+  - src/pages/blog/[slug].astro                   (import + dispatch ternary branch)
+  - src/lib/template-registry.ts                  ('evaltest-acme': '/evaltest-acme')
+
+Deliver step (register + mark-delivered curls): SKIPPED per test override.

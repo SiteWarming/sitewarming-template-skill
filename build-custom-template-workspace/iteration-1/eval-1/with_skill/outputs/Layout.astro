@@ -1,0 +1,468 @@
+---
+// ─── LayoutEvaltestLumen ──────────────────────────────────────────────────
+// Site Layout (org_private) — Lumen Studio · high-end photography studio.
+//
+// **Visibility: org_private.** Registered in the worker template-registry
+// with org-private flags; astro just renders when the middleware rewrites
+// "/" to /evaltest-lumen.
+//
+// Design spec (lumen-studio.md): dark, gallery-like, image-forward, minimal
+// chrome. Near-black background (#0B0B0C), white text, a single muted gold
+// accent (#C9A24B) used sparingly for links and the CTA. Thin/light sans for
+// headings with wide letter-spacing + uppercase small labels; regular sans for
+// body. Austere — NO gradients, shadows, or rounded cards.
+//
+// Section order (top → bottom):
+//   1. Minimal hero — domain name in light uppercase, centered, negative
+//      space, a small "Inquire" CTA underneath.
+//   2. Short statement paragraph (centered, max ~60ch).
+//   3. FAQ — two-column list on desktop, single column on mobile.
+//   4. Recent posts — simple text list (date + title), not cards.
+//   5. Sale mode — price shown as a small understated line (when selling).
+//   6. Footer — social handles as small uppercase links.
+//
+// Same PageBundle contract as the rest of the family — every section (FAQ,
+// blogs, selling, social, valuation, sale-mode, logo, theme) is read from the
+// bundle. The brand palette is intentionally fixed (austere dark identity), so
+// theme tokens are honored only where they don't fight the spec.
+
+import type { PageBundle } from '../../lib/page-bundle';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { extractCleanDomainName, extractDisplayName } from '../../lib/navigationHelper';
+import { transformFaqSectionsToHtml } from '../../lib/faq-api-client';
+import { shouldShowSellingUI } from '../../lib/selling-api-client';
+import ConnectionModal from '../../components/ConnectionModal.astro';
+import EmailCaptureModal from '../../components/EmailCaptureModal.astro';
+import PurchaseModal from '../../components/parking/PurchaseModal.astro';
+import ModalDispatch from '../../components/site/ModalDispatch.astro';
+
+export type Props = PageBundle;
+
+const {
+  hostname,
+  domainConfig,
+  aiData,
+  apiBlogPosts,
+  newFaqApiResponse,
+  sellingData,
+  valuationData,
+  themeTokens,
+  themeColor,
+  businessType,
+  siteType,
+  apiUrl,
+  emailCaptureEnabled,
+} = Astro.props as PageBundle;
+
+// ─── Fixed brand palette (austere dark identity) ──────────────────────────
+const INK = '#0B0B0C';      // near-black background
+const PAPER = '#FFFFFF';    // white text
+const GOLD = '#C9A24B';     // single muted gold accent — links + CTA only
+const MUTE = 'rgba(255,255,255,0.55)'; // de-emphasized text
+const HAIR = 'rgba(255,255,255,0.14)'; // hairline rules
+
+const cleanDomainName = extractCleanDomainName(domainConfig, hostname);
+const displayDomainName = extractDisplayName(domainConfig, hostname);
+
+// ─── Sale mode ─────────────────────────────────────────────────────────────
+type SaleMode = 'warming' | 'not_selling' | 'actively_selling' | 'actively_selling_doma';
+function normalizeSaleMode(raw: string | undefined | null): SaleMode {
+  const s = String(raw ?? '').replace(/-/g, '_');
+  if (s === 'building_my_vision' || s === 'warming') return 'warming';
+  if (s === 'open_to_offers' || s === 'not_selling') return 'not_selling';
+  if (s === 'actively_selling_doma') return 'actively_selling_doma';
+  if (s === 'actively_selling') return 'actively_selling';
+  return 'not_selling';
+}
+const mode: SaleMode = normalizeSaleMode(siteType);
+
+const showSelling = !!sellingData && shouldShowSellingUI(siteType, sellingData);
+const acceptOffers =
+  !!sellingData &&
+  (sellingData.listing_type === 'offer_minimum' || sellingData.listing_type === 'best_offer');
+
+// Understated price line (small, not a loud banner).
+const sellingPriceLabel: string | null = (() => {
+  if (!sellingData || sellingData.show_price === false) return null;
+  if (sellingData.price) return `${sellingData.currency || 'USD'} ${sellingData.price}`;
+  if (sellingData.minimum_offer) return `From ${sellingData.currency || 'USD'} ${sellingData.minimum_offer}`;
+  return null;
+})();
+
+// Whether the hero's "Inquire" CTA can actually do something.
+const heroCtaIsActionable: boolean =
+  (mode === 'warming' && emailCaptureEnabled) ||
+  (mode === 'not_selling' && showSelling) ||
+  (mode === 'actively_selling' && showSelling) ||
+  (mode === 'actively_selling_doma' && !!sellingData?.listing_url);
+
+// ─── FAQ ─────────────────────────────────────────────────────────────────
+const rawFaqs: any[] = (newFaqApiResponse?.data as any)?.faqs ?? [];
+const faqItems: { question: string; answer: string }[] = rawFaqs
+  .filter((f: any) => f?.question)
+  .map((f: any) => ({ question: f.question, answer: transformFaqSectionsToHtml(f) }));
+
+// ─── Statement paragraph (centered, short) ─────────────────────────────────
+const statement: string =
+  aiData?.dna?.positioning ||
+  domainConfig?.business_info?.description ||
+  (aiData?.content_blurb as any)?.about ||
+  `${displayDomainName} is a photography studio working in available light and quiet composition.`;
+
+const category: string = aiData?.classification?.category || '';
+const cluster: string = aiData?.classification?.cluster || '';
+
+// ─── Valuation (understated, optional) ─────────────────────────────────────
+const valuationDisplay: string | null = (() => {
+  if (!valuationData) return null;
+  if (valuationData.showRange && valuationData.compositeLow && valuationData.compositeHigh) {
+    return `${valuationData.compositeCurrency || 'USD'} ${valuationData.compositeLow}–${valuationData.compositeHigh}`;
+  }
+  if (valuationData.compositeEstimate) {
+    return `${valuationData.compositeCurrency || 'USD'} ${valuationData.compositeEstimate}`;
+  }
+  return null;
+})();
+
+// ─── Contact + social ──────────────────────────────────────────────────────
+const contactEmailReal: string =
+  domainConfig?.point_of_contact?.email || domainConfig?.poc_email || '';
+const contactEmail: string = contactEmailReal || `hello@${cleanDomainName}`;
+
+const socialHandles: Record<string, string> =
+  domainConfig?.social_config?.social_handles ??
+  domainConfig?.social_handles ??
+  {};
+function socialUrl(platform: string, handle: string): string {
+  const h = String(handle).replace(/^@/, '');
+  switch (platform) {
+    case 'twitter':   return `https://twitter.com/${h}`;
+    case 'linkedin':  return `https://www.linkedin.com/in/${h}`;
+    case 'instagram': return `https://instagram.com/${h}`;
+    case 'github':    return `https://github.com/${h}`;
+    default:          return `https://${platform}.com/${h}`;
+  }
+}
+const visibleSocials = Object.entries(socialHandles).filter(
+  ([_, v]) => !!v && typeof v === 'string',
+);
+
+// ─── Recent posts (date + title text list) ─────────────────────────────────
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+const recentPosts = apiBlogPosts.slice(0, 8);
+
+const year = new Date().getFullYear();
+
+// BaseLayout SEO + head props (theme tokens preserved for modal components).
+const layoutProps = {
+  domainName: cleanDomainName,
+  domainDisplayName: displayDomainName,
+  isForSale: businessType === 'domain-sale',
+  title: `${displayDomainName}${showSelling ? ' — Available' : ''}`,
+  description: statement,
+  businessType: businessType as any,
+  themeColor,
+  themeTokens,
+  logoUrl: domainConfig?.domain_details?.full_logo || domainConfig?.domain_details?.logo,
+  faviconUrl: domainConfig?.brand_mark?.favicon_16_url || domainConfig?.domain_details?.favicon_url,
+  faviconUrl32: domainConfig?.brand_mark?.favicon_32_url,
+  appleTouchIconUrl: domainConfig?.brand_mark?.apple_touch_icon_url,
+  androidChrome192Url: domainConfig?.brand_mark?.android_chrome_192_url,
+  androidChrome512Url: domainConfig?.brand_mark?.android_chrome_512_url,
+  ogImage:
+    domainConfig?.brand_mark?.android_chrome_512_url ||
+    domainConfig?.brand_mark?.android_chrome_192_url ||
+    domainConfig?.brand_mark?.apple_touch_icon_url ||
+    undefined,
+  faqItems,
+  breadcrumbs: [{ name: displayDomainName, url: `https://${cleanDomainName}` }],
+};
+---
+
+<BaseLayout {...layoutProps}>
+  <main
+    style={`background-color: ${INK}; color: ${PAPER}; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; min-height: 100vh;`}
+  >
+    {/* ─── 1. MINIMAL HERO ──────────────────────────────────────────── */}
+    <section
+      class="px-6 flex flex-col items-center justify-center text-center"
+      style="min-height: 78vh;"
+    >
+      <p
+        class="text-[10px] md:text-xs"
+        style={`color: ${MUTE}; text-transform: uppercase; letter-spacing: 0.5em; font-weight: 300; margin-bottom: 2.5rem;`}
+      >
+        {cluster || category || 'Photography'}
+      </p>
+
+      <h1
+        class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl"
+        style="font-weight: 200; text-transform: uppercase; letter-spacing: 0.18em; line-height: 1.1; margin: 0;"
+      >
+        {displayDomainName}
+      </h1>
+
+      {heroCtaIsActionable ? (
+        <div style="margin-top: 3rem;">
+          {mode === 'warming' && emailCaptureEnabled && (
+            <button
+              type="button"
+              id="contact-us"
+              data-action="#email-capture"
+              class="lumen-cta"
+              style={`color: ${GOLD}; border-color: ${GOLD};`}
+            >
+              Inquire
+            </button>
+          )}
+          {(mode === 'not_selling' || mode === 'actively_selling') && showSelling && (
+            <button
+              type="button"
+              id={mode === 'actively_selling' ? 'buy-now' : 'make-offer'}
+              data-has-marketplace={sellingData?.listing_url ? 'true' : 'false'}
+              data-marketplace-url={sellingData?.listing_url || ''}
+              data-platform={sellingData?.platform || ''}
+              data-price={sellingPriceLabel || ''}
+              data-listing-type={sellingData?.listing_type || ''}
+              class="lumen-cta"
+              style={`color: ${GOLD}; border-color: ${GOLD};`}
+            >
+              Inquire
+            </button>
+          )}
+          {mode === 'actively_selling_doma' && sellingData?.listing_url && (
+            <a
+              href={sellingData.listing_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="lumen-cta"
+              style={`color: ${GOLD}; border-color: ${GOLD};`}
+            >
+              Inquire
+            </a>
+          )}
+        </div>
+      ) : (
+        <div style="margin-top: 3rem;">
+          <a href={`mailto:${contactEmail}`} class="lumen-cta" style={`color: ${GOLD}; border-color: ${GOLD};`}>
+            Inquire
+          </a>
+        </div>
+      )}
+    </section>
+
+    {/* ─── 2. STATEMENT PARAGRAPH ───────────────────────────────────── */}
+    <section class="px-6" style="padding-top: 3rem; padding-bottom: 6rem;">
+      <p
+        class="mx-auto text-center text-base md:text-lg"
+        style={`max-width: 60ch; color: rgba(255,255,255,0.78); font-weight: 300; line-height: 1.9;`}
+      >
+        {statement}
+      </p>
+    </section>
+
+    {/* ─── 5. SALE MODE — understated price line ────────────────────── */}
+    {showSelling && (sellingPriceLabel || valuationDisplay) && (
+      <section class="px-6" style={`border-top: 1px solid ${HAIR}; padding-top: 2.5rem; padding-bottom: 2.5rem;`}>
+        <div class="mx-auto text-center" style="max-width: 60ch;">
+          {sellingPriceLabel && (
+            <p class="text-sm" style={`color: ${MUTE}; font-weight: 300; letter-spacing: 0.04em;`}>
+              {acceptOffers ? 'Open to offers' : 'Available'} ·
+              <span style={`color: ${PAPER};`}> {sellingPriceLabel}</span>
+            </p>
+          )}
+          {!sellingPriceLabel && valuationDisplay && (
+            <p class="text-sm" style={`color: ${MUTE}; font-weight: 300; letter-spacing: 0.04em;`}>
+              {valuationData?.publicLabel || 'Estimated value'}
+              <span style={`color: ${PAPER};`}> {valuationDisplay}</span>
+            </p>
+          )}
+        </div>
+      </section>
+    )}
+
+    {/* ─── 3. FAQ — two-column list (single column on mobile) ───────── */}
+    {faqItems.length > 0 && (
+      <section
+        id="faq"
+        class="px-6"
+        style={`border-top: 1px solid ${HAIR}; padding-top: 5rem; padding-bottom: 5rem;`}
+      >
+        <div class="mx-auto" style="max-width: 64rem;">
+          <p
+            class="text-center text-[10px] md:text-xs"
+            style={`color: ${MUTE}; text-transform: uppercase; letter-spacing: 0.4em; font-weight: 300; margin-bottom: 3rem;`}
+          >
+            Information
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2" style="column-gap: 4rem; row-gap: 2.5rem;">
+            {faqItems.map((q) => (
+              <div>
+                <h3
+                  class="text-base"
+                  style="font-weight: 400; letter-spacing: 0.02em; margin-bottom: 0.75rem;"
+                >
+                  {q.question}
+                </h3>
+                <div
+                  class="lumen-answer text-sm"
+                  style={`color: rgba(255,255,255,0.62); font-weight: 300; line-height: 1.75;`}
+                  set:html={q.answer}
+                ></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── 4. RECENT POSTS — text list (date + title) ───────────────── */}
+    {recentPosts.length > 0 && (
+      <section
+        id="journal"
+        class="px-6"
+        style={`border-top: 1px solid ${HAIR}; padding-top: 5rem; padding-bottom: 5rem;`}
+      >
+        <div class="mx-auto" style="max-width: 48rem;">
+          <p
+            class="text-[10px] md:text-xs"
+            style={`color: ${MUTE}; text-transform: uppercase; letter-spacing: 0.4em; font-weight: 300; margin-bottom: 2.5rem;`}
+          >
+            Journal
+          </p>
+          <ul style="list-style: none; margin: 0; padding: 0;">
+            {recentPosts.map((post: any) => (
+              <li style={`border-bottom: 1px solid ${HAIR};`}>
+                <a
+                  href={`/blog/${post.slug || post.id}`}
+                  class="lumen-post-row flex flex-col sm:flex-row sm:items-baseline"
+                  style="gap: 0.5rem; padding-top: 1.1rem; padding-bottom: 1.1rem; text-decoration: none; color: inherit;"
+                >
+                  <span
+                    class="text-xs flex-shrink-0"
+                    style={`color: ${MUTE}; font-weight: 300; letter-spacing: 0.08em; min-width: 7rem; font-variant-numeric: tabular-nums;`}
+                  >
+                    {formatDate(post.publishedAt)}
+                  </span>
+                  <span class="lumen-post-title text-base md:text-lg" style="font-weight: 300; letter-spacing: 0.01em;">
+                    {post.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div style="margin-top: 2rem;">
+            <a href="/blog" style={`color: ${GOLD}; text-decoration: none; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.25em; font-weight: 300;`}>
+              All entries →
+            </a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── 6. FOOTER — social handles as small uppercase links ──────── */}
+    <footer class="px-6" style={`border-top: 1px solid ${HAIR}; padding-top: 4rem; padding-bottom: 4rem;`}>
+      <div class="mx-auto flex flex-col items-center text-center" style="max-width: 64rem; gap: 2rem;">
+        {visibleSocials.length > 0 && (
+          <div class="flex flex-wrap justify-center" style="gap: 1.75rem;">
+            {visibleSocials.map(([platform, handle]) => (
+              <a
+                href={socialUrl(platform, handle)}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="lumen-social"
+                style={`color: ${MUTE}; text-decoration: none; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.3em; font-weight: 300;`}
+              >
+                {platform}
+              </a>
+            ))}
+          </div>
+        )}
+
+        {contactEmailReal && (
+          <a
+            href={`mailto:${contactEmailReal}`}
+            style={`color: ${GOLD}; text-decoration: none; font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 300;`}
+          >
+            {contactEmailReal}
+          </a>
+        )}
+
+        <p
+          class="text-[10px]"
+          style={`color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.3em; font-weight: 300;`}
+        >
+          {displayDomainName} · © {year}
+        </p>
+      </div>
+    </footer>
+
+    {/* ─── MODALS ─── Same wiring as the other layouts. */}
+    <ConnectionModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      contactEmail={contactEmail}
+      baseUrl={apiUrl}
+    />
+    <EmailCaptureModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      baseUrl={apiUrl}
+    />
+    <PurchaseModal themeTokens={themeTokens} />
+  </main>
+
+  <ModalDispatch />
+</BaseLayout>
+
+<style define:vars={{ gold: '#C9A24B' }}>
+  /* Austere CTA — outlined text button, no fill / shadow / radius. */
+  .lumen-cta {
+    display: inline-block;
+    padding: 0.85rem 2.25rem;
+    border: 1px solid var(--gold);
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3em;
+    font-weight: 300;
+    text-decoration: none;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .lumen-cta:hover {
+    background-color: var(--gold);
+    color: #0B0B0C !important;
+  }
+
+  .lumen-social:hover,
+  .lumen-post-title {
+    transition: color 160ms ease;
+  }
+  .lumen-social:hover {
+    color: #FFFFFF !important;
+  }
+  .lumen-post-row:hover .lumen-post-title {
+    color: var(--gold);
+  }
+
+  /* FAQ answer body — keep links on the gold accent. */
+  .lumen-answer :global(a) {
+    color: var(--gold);
+    text-decoration: none;
+  }
+  .lumen-answer :global(a:hover) {
+    text-decoration: underline;
+  }
+  .lumen-answer :global(p) {
+    margin: 0 0 0.75rem 0;
+  }
+  .lumen-answer :global(p:last-child) {
+    margin-bottom: 0;
+  }
+</style>

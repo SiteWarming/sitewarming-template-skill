@@ -1,0 +1,46 @@
+RESULT: PASS
+Command: npm run build:original  (astro build)
+Slug: evaltest-lumen
+Run date: 2026-06-08
+Repo: /home/tops/Desktop/sitewarming/sitewarming-template-skill/build-custom-template-workspace/worktrees/e1-skill
+----------------------------------------------------------------------
+
+> astro-domain-parking@0.0.1 build:original
+> astro build
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+14:46:38 [@astrojs/cloudflare] Enabling sessions with Cloudflare KV with the "SESSION" KV binding.
+14:46:38 [@astrojs/cloudflare] If you see the error "Invalid binding `SESSION`" in your build output, you need to add the binding to your wrangler config file.
+Browserslist: browsers data (caniuse-lite) is 7 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+14:46:38 [WARN] [adapter] Cloudflare does not support sharp at runtime. However, you can configure `imageService: "compile"` to optimize images with sharp on prerendered pages during build time.
+14:46:38 [vite] Re-optimizing dependencies because vite config has changed
+14:46:38 [content] Syncing content
+14:46:38 [content] Synced content
+14:46:38 [types] Generated 111ms
+14:46:38 [build] output: "server"
+14:46:38 [build] mode: "server"
+14:46:38 [build] directory: /home/tops/Desktop/sitewarming/sitewarming-template-skill/build-custom-template-workspace/worktrees/e1-skill/dist/
+14:46:38 [build] adapter: @astrojs/cloudflare
+14:46:38 [build] Collecting build info...
+14:46:38 [build] ✓ Completed in 513ms.
+14:46:38 [build] Building server entrypoints...
+14:46:49 [vite] ✓ built in 10.95s
+14:46:49 [build] ✓ Completed in 10.97s.
+
+ building client (vite) 
+14:46:49 [vite] transforming...
+14:46:49 [vite] ✓ 7 modules transformed.
+14:46:49 [WARN] [vite] Generated an empty chunk: "PurchaseModal.astro_astro_type_script_index_0_lang".
+14:46:49 [vite] rendering chunks...
+14:46:49 [vite] computing gzip size...
+14:46:49 [vite] dist/_astro/_id_.astro_astro_type_script_index_0_lang.DrhxCir9.js  9.34 kB │ gzip: 2.69 kB
+14:46:49 [vite] ✓ built in 78ms
+
+ prerendering static routes 
+14:46:49 ✓ Completed in 49ms.
+
+14:46:49 [build] Rearranging server assets...
+14:46:49 [build] Server built in 11.68s
+14:46:49 [build] Complete!

@@ -1,0 +1,8 @@
+---
+// Custom template page shim — evaltest-acme (org_private).
+// Visibility / ownership is enforced by the worker; astro just renders.
+import { fetchPageBundle } from '../lib/page-bundle';
+import Layout from '../templates/evaltest-acme/Layout.astro';
+const bundle = await fetchPageBundle(Astro);
+---
+<Layout {...bundle} />

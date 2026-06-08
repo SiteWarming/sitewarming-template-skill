@@ -1,0 +1,8 @@
+---
+// Custom template page shim — evaltest-acme ("Acme Mountain Tours" identity).
+// All work delegated to fetchPageBundle + LayoutEvaltestAcme component.
+import { fetchPageBundle } from '../lib/page-bundle';
+import LayoutEvaltestAcme from '../templates/evaltest-acme/Layout.astro';
+const bundle = await fetchPageBundle(Astro);
+---
+<LayoutEvaltestAcme {...bundle} />

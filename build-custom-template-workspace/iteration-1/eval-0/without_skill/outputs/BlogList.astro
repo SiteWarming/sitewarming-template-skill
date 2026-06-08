@@ -1,0 +1,189 @@
+---
+// ─── EvaltestAcmeBlogList ─────────────────────────────────────────────────
+// /blog body for domains using the evaltest-acme ("Acme Mountain Tours")
+// custom template.
+//
+// Identity mirrors the landing layout:
+//   - Off-white background, near-black ink, sand accent, forest-toned hero
+//   - Serif display headings (Fraunces), Inter body
+//   - Editorial card grid with generous whitespace
+//   - Pagination as themed pill buttons
+
+import type { BlogPost } from '../../utils/blogUtils';
+
+interface ThemeTokens {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
+interface Props {
+  posts: BlogPost[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  } | null;
+  themeTokens: ThemeTokens;
+  displayDomainName: string;
+}
+
+const { posts, pagination, themeTokens, displayDomainName } = Astro.props;
+
+// Brand identity (kept in sync with Layout.astro)
+const SAND = '#E9C46A';
+const OFFWHITE = '#FDFCF7';
+const INK = '#1A1A1A';
+const FOREST = '#1B4332';
+const SERIF = "'Fraunces', 'Georgia', 'Times New Roman', serif";
+const SANS = "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+const primary = themeTokens?.primary || FOREST;
+
+function contrastingText(hex: string): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return '#ffffff';
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 128 ? '#0f172a' : '#ffffff';
+}
+const textOnPrimary = contrastingText(primary);
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+---
+
+<main style={`background-color: ${OFFWHITE}; color: ${INK}; font-family: ${SANS};`}>
+
+  {/* Forest-toned cover hero */}
+  <section class="relative px-6 py-24 md:py-28 overflow-hidden">
+    <div
+      class="absolute inset-0"
+      style={`background: linear-gradient(160deg, ${primary} 0%, ${primary}e6 55%, #0d2419 100%);`}
+    ></div>
+    <div
+      class="absolute inset-0 opacity-[0.08] pointer-events-none"
+      style="background-image: repeating-linear-gradient(115deg, transparent, transparent 38px, rgba(255,255,255,0.6) 38px, rgba(255,255,255,0.6) 39px);"
+      aria-hidden="true"
+    ></div>
+
+    <div class="relative max-w-4xl mx-auto text-center" style={`color: ${textOnPrimary};`}>
+      <p class="text-[0.7rem] font-bold uppercase tracking-[0.45em] mb-5 opacity-90">
+        — Field notes · {displayDomainName} —
+      </p>
+      <h1
+        class="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.04] tracking-tight mb-4"
+        style={`font-family: ${SERIF};`}
+      >
+        Latest stories.
+      </h1>
+      {posts.length > 0 && pagination && (
+        <p class="text-sm uppercase tracking-[0.25em] font-semibold opacity-80">
+          Page {pagination.page} of {pagination.totalPages}
+        </p>
+      )}
+    </div>
+  </section>
+
+  {posts.length === 0 ? (
+    <section class="py-24 px-6">
+      <div class="max-w-2xl mx-auto text-center">
+        <p class="text-stone-500 text-lg">No stories yet — check back soon.</p>
+      </div>
+    </section>
+  ) : (
+    <section class="py-20 px-6">
+      <div class="max-w-6xl mx-auto">
+        <div class="grid md:grid-cols-3 gap-8 md:gap-10">
+          {posts.map((post) => {
+            const featuredImg = post.media?.featuredImage?.url;
+            const altText = post.media?.featuredImage?.alt || post.title;
+            return (
+              <article class="group">
+                <a href={`/blog/${post.slug}`} class="block">
+                  {featuredImg ? (
+                    <div class="aspect-[4/3] overflow-hidden rounded-2xl bg-stone-100 mb-5">
+                      <img
+                        src={featuredImg}
+                        alt={altText}
+                        loading="lazy"
+                        class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      class="aspect-[4/3] rounded-2xl mb-5"
+                      style={`background: linear-gradient(135deg, ${primary}22, ${SAND}33);`}
+                    ></div>
+                  )}
+
+                  <div class="flex items-center gap-3 mb-3">
+                    {post.readingTime && (
+                      <span class="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-stone-500">
+                        {post.readingTime} min read
+                      </span>
+                    )}
+                    {post.publishedAt && (
+                      <span class="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-stone-400">
+                        {formatDate(post.publishedAt)}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2
+                    class="text-xl md:text-2xl font-bold leading-snug group-hover:underline mb-2"
+                    style={`font-family: ${SERIF}; color: ${INK};`}
+                  >
+                    {post.title}
+                  </h2>
+                  {post.excerpt && (
+                    <p class="text-stone-600 text-sm leading-relaxed line-clamp-3">{post.excerpt}</p>
+                  )}
+                </a>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Pagination — themed pill buttons */}
+        {pagination && pagination.totalPages > 1 && (
+          <div class="mt-20 flex items-center justify-center gap-3">
+            {pagination.hasPreviousPage ? (
+              <a
+                href={`/blog?page=${pagination.page - 1}`}
+                class="inline-flex items-center gap-2 px-6 py-3 bg-white border-2 rounded-full font-bold text-sm uppercase tracking-wider hover:-translate-y-0.5 transition-all"
+                style={`border-color: ${SAND}; color: ${INK};`}
+              >
+                ← Previous
+              </a>
+            ) : (
+              <span class="inline-flex items-center gap-2 px-6 py-3 bg-white border-2 border-stone-100 rounded-full font-bold text-sm uppercase tracking-wider text-stone-300 cursor-not-allowed">
+                ← Previous
+              </span>
+            )}
+            {pagination.hasNextPage ? (
+              <a
+                href={`/blog?page=${pagination.page + 1}`}
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-bold text-sm uppercase tracking-wider shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+                style={`background-color: ${primary}; color: ${textOnPrimary};`}
+              >
+                Next →
+              </a>
+            ) : (
+              <span class="inline-flex items-center gap-2 px-6 py-3 bg-white border-2 border-stone-100 rounded-full font-bold text-sm uppercase tracking-wider text-stone-300 cursor-not-allowed">
+                Next →
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+</main>

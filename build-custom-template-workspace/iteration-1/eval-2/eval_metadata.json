@@ -1,0 +1,5 @@
+{"eval_id":2,"eval_name":"no-config-asks-for-settings","prompt":"Build template with NO settings file present and no API key/URL given.","assertions":[
+{"text":"Detects missing settings file"},
+{"text":"Asks teammate for the 3 config values (offers to write settings file)"},
+{"text":"Does NOT fabricate an API key"},
+{"text":"Does NOT attempt a deliver curl without config"}]}

@@ -1,0 +1,9 @@
+---
+// Custom template page shim — evaltest-lumen ("Lumen Studio" photography studio).
+// The middleware rewrites "/" to this route when a domain has saved
+// template_version='evaltest-lumen'. Astro just renders the layout.
+import { fetchPageBundle } from '../lib/page-bundle';
+import LayoutEvaltestLumen from '../templates/evaltest-lumen/Layout.astro';
+const bundle = await fetchPageBundle(Astro);
+---
+<LayoutEvaltestLumen {...bundle} />

@@ -1,0 +1,155 @@
+---
+// ─── EvaltestLumenBlogList ─────────────────────────────────────────────────
+// /blog body for domains using the evaltest-lumen (Lumen Studio) variant.
+//
+// Austere dark identity: near-black bg, white text, single muted gold accent.
+// Posts shown as a simple text list (date + title), NOT cards — matching the
+// landing page's "Recent" section. No gradients, no shadows, no rounded cards.
+
+import type { BlogPost } from '../../utils/blogUtils';
+
+interface ThemeTokens {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
+interface Props {
+  posts: BlogPost[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  } | null;
+  themeTokens: ThemeTokens;
+  displayDomainName: string;
+}
+
+const { posts, pagination, displayDomainName } = Astro.props;
+
+// Locked brand palette (design.md mandate) — not driven by themeTokens.
+const LUMEN_BG = '#0B0B0C';
+const LUMEN_TEXT = '#FFFFFF';
+const LUMEN_ACCENT = '#C9A24B';
+const LUMEN_MUTED = '#8A8A8E';
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+---
+
+<main
+  style={`background-color: ${LUMEN_BG}; color: ${LUMEN_TEXT}; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; min-height: 100vh;`}
+>
+  {/* Minimal header */}
+  <section class="px-6 pt-28 pb-16 text-center">
+    <p
+      class="uppercase mb-6"
+      style={`color: ${LUMEN_MUTED}; letter-spacing: 0.4em; font-size: 0.65rem; font-weight: 300;`}
+    >
+      {displayDomainName}
+    </p>
+    <h1
+      class="font-light uppercase"
+      style={`color: ${LUMEN_TEXT}; letter-spacing: 0.35em; font-size: clamp(1.4rem, 4vw, 2.5rem); font-weight: 200;`}
+    >
+      Journal
+    </h1>
+    {posts.length > 0 && pagination && (
+      <p
+        class="uppercase mt-6"
+        style={`color: ${LUMEN_MUTED}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300;`}
+      >
+        Page {pagination.page} of {pagination.totalPages}
+      </p>
+    )}
+  </section>
+
+  {posts.length === 0 ? (
+    <section class="px-6 py-24 text-center">
+      <p style={`color: ${LUMEN_MUTED}; font-weight: 300;`}>No entries yet.</p>
+    </section>
+  ) : (
+    <section class="px-6 pb-24">
+      <div class="max-w-3xl mx-auto">
+        <ul style={`border-top: 1px solid rgba(255,255,255,0.08);`}>
+          {posts.map((post) => (
+            <li style={`border-bottom: 1px solid rgba(255,255,255,0.08);`}>
+              <a
+                href={`/blog/${post.slug}`}
+                class="flex items-baseline gap-6 py-6"
+                style="text-decoration: none;"
+              >
+                <span
+                  class="uppercase flex-shrink-0"
+                  style={`color: ${LUMEN_MUTED}; letter-spacing: 0.15em; font-size: 0.7rem; font-weight: 300; width: 7rem;`}
+                >
+                  {formatDate(post.publishedAt)}
+                </span>
+                <span class="flex-1">
+                  <span
+                    class="block"
+                    style={`color: ${LUMEN_TEXT}; font-weight: 300; font-size: 1.05rem;`}
+                  >
+                    {post.title}
+                  </span>
+                  {post.excerpt && (
+                    <span
+                      class="block mt-1"
+                      style={`color: ${LUMEN_MUTED}; font-weight: 300; font-size: 0.85rem; line-height: 1.7;`}
+                    >
+                      {post.excerpt}
+                    </span>
+                  )}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        {/* Pagination — restrained text links */}
+        {pagination && pagination.totalPages > 1 && (
+          <div class="mt-16 flex items-center justify-between">
+            {pagination.hasPreviousPage ? (
+              <a
+                href={`/blog?page=${pagination.page - 1}`}
+                class="uppercase"
+                style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; text-decoration: none;`}
+              >
+                ← Previous
+              </a>
+            ) : (
+              <span
+                class="uppercase"
+                style={`color: ${LUMEN_MUTED}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; opacity: 0.4;`}
+              >
+                ← Previous
+              </span>
+            )}
+            {pagination.hasNextPage ? (
+              <a
+                href={`/blog?page=${pagination.page + 1}`}
+                class="uppercase"
+                style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; text-decoration: none;`}
+              >
+                Next →
+              </a>
+            ) : (
+              <span
+                class="uppercase"
+                style={`color: ${LUMEN_MUTED}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; opacity: 0.4;`}
+              >
+                Next →
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+</main>

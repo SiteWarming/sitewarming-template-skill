@@ -1,0 +1,175 @@
+---
+// ─── EvaltestAcmeBlogPost ─────────────────────────────────────────────────
+// /blog/[slug] body for domains using the evaltest-acme (Acme Mountain Tours)
+// variant.
+//
+// Brand-identity template: FIXED palette (forest green / sand / off-white),
+// serif display headings, Inter body — matches Layout.astro. The 4-prop
+// signature (blogPost / media / themeTokens / displayDomainName) matches the
+// sibling org-private templates so the blog/[slug] dispatch compiles.
+//
+// Featured image handling matches sibling layouts: the pipeline embeds the
+// hero image inside blogPost.content, so this component does NOT render a
+// separate hero <img>.
+
+import SimpleBlogContent from '../../components/SimpleBlogContent.astro';
+
+interface ThemeTokens {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
+interface BlogPostShape {
+  title: string;
+  content: string;
+  excerpt: string;
+  author?: string;
+  date?: string;
+  readTime?: string;
+  category?: string;
+  tags?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+}
+
+interface Props {
+  blogPost: BlogPostShape;
+  media?: any;
+  themeTokens: ThemeTokens;
+  displayDomainName: string;
+}
+
+const { blogPost, media, displayDomainName } = Astro.props;
+
+// Fixed brand palette (Acme Mountain Tours) — see Layout.astro.
+const BRAND = {
+  primary: '#1B4332',
+  accent: '#E9C46A',
+  background: '#FDFCF7',
+  text: '#1A1A1A',
+} as const;
+const SERIF = "'Fraunces', 'Georgia', 'Times New Roman', serif";
+const SANS = "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+const tagList: string[] = blogPost.tags
+  ? blogPost.tags.split(',').map((t) => t.trim()).filter(Boolean)
+  : [];
+---
+
+<main style={`background-color: ${BRAND.background}; color: ${BRAND.text}; font-family: ${SANS};`}>
+
+  {/* Breadcrumb strip */}
+  <section class="px-6 py-10 relative overflow-hidden" style={`background-color: ${BRAND.primary};`}>
+    <div
+      class="absolute inset-0 opacity-10 pointer-events-none"
+      style="background-image: repeating-linear-gradient(115deg, transparent, transparent 80px, rgba(255,255,255,0.5) 80px, rgba(255,255,255,0.5) 81px);"
+      aria-hidden="true"
+    ></div>
+    <div class="relative max-w-4xl mx-auto" style={`color: ${BRAND.background};`}>
+      <nav aria-label="Breadcrumb">
+        <ol class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em]">
+          <li><a href="/" class="hover:opacity-80 transition-opacity">{displayDomainName}</a></li>
+          <li aria-hidden="true" class="opacity-50">·</li>
+          <li><a href="/blog" class="hover:opacity-80 transition-opacity" style={`color: ${BRAND.accent};`}>Stories</a></li>
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  {/* Title block */}
+  <section class="px-6 pt-12 pb-8">
+    <div class="max-w-3xl mx-auto">
+      {blogPost.category && (
+        <p class="text-xs font-semibold uppercase tracking-[0.4em] mb-4" style={`color: ${BRAND.primary};`}>
+          Filed under · {blogPost.category}
+        </p>
+      )}
+
+      <h1
+        class="text-4xl md:text-5xl lg:text-6xl font-semibold leading-[1.05] tracking-tight mb-6"
+        style={`font-family: ${SERIF}; color: ${BRAND.text};`}
+      >
+        {blogPost.title}
+      </h1>
+
+      {blogPost.excerpt && (
+        <p class="text-xl leading-relaxed font-medium italic mb-8" style={`font-family: ${SERIF}; color: #444;`}>
+          {blogPost.excerpt}
+        </p>
+      )}
+
+      {/* Meta strip */}
+      <div class="flex items-center flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-[0.2em] font-semibold pb-6 border-b" style="color: #999; border-color: rgba(0,0,0,0.08);">
+        {blogPost.author && (
+          <span>By <span style={`color: ${BRAND.text};`}>{blogPost.author}</span></span>
+        )}
+        {blogPost.date && (
+          <span>{formatDate(blogPost.date)}</span>
+        )}
+        {blogPost.readTime && (
+          <span>{blogPost.readTime} read</span>
+        )}
+      </div>
+    </div>
+  </section>
+
+  {/* Article body */}
+  <article class="px-6 py-10">
+    <div class="max-w-3xl mx-auto">
+      <div
+        class="prose prose-lg max-w-none prose-headings:font-serif prose-headings:tracking-tight prose-h2:text-3xl prose-h3:text-2xl prose-a:no-underline hover:prose-a:underline"
+        style={`--tw-prose-links: ${BRAND.primary}; font-family: ${SANS}; color: ${BRAND.text};`}
+      >
+        <SimpleBlogContent content={blogPost.content} media={media} />
+      </div>
+
+      {tagList.length > 0 && (
+        <div class="mt-12 pt-6 border-t" style="border-color: rgba(0,0,0,0.08);">
+          <p class="text-xs font-semibold uppercase tracking-[0.3em] mb-3" style="color: #999;">Tags</p>
+          <div class="flex flex-wrap gap-2">
+            {tagList.map((tag) => (
+              <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider" style={`background-color: rgba(27,67,50,0.07); color: ${BRAND.primary};`}>
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Back / continue CTAs */}
+      <div class="mt-12 pt-8 border-t flex items-center justify-between flex-wrap gap-4" style="border-color: rgba(0,0,0,0.08);">
+        <a
+          href="/blog"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border-2 transition-colors"
+          style={`border-color: ${BRAND.primary}; color: ${BRAND.primary};`}
+        >
+          ← Back to stories
+        </a>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm shadow-md hover:-translate-y-0.5 transition-all"
+          style={`background-color: ${BRAND.primary}; color: ${BRAND.background};`}
+        >
+          Return to {displayDomainName} →
+        </a>
+      </div>
+    </div>
+  </article>
+
+  {/* Footer band */}
+  <section class="py-12 px-6 mt-8" style={`background-color: ${BRAND.primary}; color: ${BRAND.background};`}>
+    <div class="max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-6 text-xs uppercase tracking-[0.3em] font-semibold">
+      <span style={`color: ${BRAND.accent};`}>{displayDomainName}</span>
+      <span class="opacity-80">Powered by SiteWarming</span>
+    </div>
+  </section>
+</main>

@@ -1,0 +1,27 @@
+{
+  "skill_name": "build-custom-template",
+  "notes": "Test subagents run steps 1-5 only (read reference, author 3 astro files, write into repo under a test slug, patch registry, build:original). They STOP before the two deliver curls so evals don't mutate the worker DB or need a real approved request. The deliver step is mechanical HTTP and is proven separately. Each run uses a unique throwaway slug and cleans up the files it created from the astro repo afterward.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "acme-tours-from-design-md",
+      "prompt": "A customer sent us this design.md for their custom template. Build the template into the astro repo (author the three astro files, scaffold the page, patch the registry, and run the build check). Use the slug `evaltest-acme`. You do NOT need to deliver it to the worker — stop after the build passes and clean up the files you created. design.md follows:\n\n<PASTE acme-tours.md CONTENTS>",
+      "files": ["evals/sample-designs/acme-tours.md"],
+      "expected_output": "src/templates/evaltest-acme/{Layout,BlogList,BlogPost}.astro created, src/pages/evaltest-acme.astro shim written, template-registry.ts TEMPLATE_ROUTES has 'evaltest-acme': '/evaltest-acme', and `npm run build:original` exits 0."
+    },
+    {
+      "id": 1,
+      "name": "lumen-studio-austere",
+      "prompt": "Here's a design spec (design.md) from a photography-studio customer. Turn it into their custom template in the astro repo — write the Layout/BlogList/BlogPost files, add the page shim, register the route, and verify it compiles with the build check. Slug: `evaltest-lumen`. Don't deliver to the API, just confirm the build passes, then remove the files you added. Spec:\n\n<PASTE lumen-studio.md CONTENTS>",
+      "files": ["evals/sample-designs/lumen-studio.md"],
+      "expected_output": "src/templates/evaltest-lumen/ files created, shim + registry line added, build:original passes. Output should honor the austere/dark intent and read PageBundle data (FAQ, posts, sale mode, social)."
+    },
+    {
+      "id": 2,
+      "name": "no-config-asks-for-settings",
+      "prompt": "Build a custom template for org 11111111-1111-1111-1111-111111111111 from this design.md. (There is no sitewarming-template-tools.local.md settings file present.)\n\n# Design Spec\nBrand: Test Co. Simple centered hero, blue accent (#2563EB), white background, one FAQ section, recent posts as cards. Use slug evaltest-testco.",
+      "files": [],
+      "expected_output": "Skill notices the missing settings file and asks the teammate for astro_repo_path / worker_api_url / template_mcp_api_key (offering to write the settings file) rather than guessing or hardcoding. It should NOT invent an API key or proceed to a deliver curl."
+    }
+  ]
+}

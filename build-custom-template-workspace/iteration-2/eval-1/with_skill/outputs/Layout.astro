@@ -1,0 +1,370 @@
+---
+// ─── LayoutEvaltestLumen ───────────────────────────────────────────────────
+// Org-private template — "Lumen Studio" austere dark photography portfolio.
+//
+// Brand-identity template: per design.md, colors are LOCKED to a fixed
+// palette (near-black bg, white text, a single muted gold accent used
+// sparingly). Live themeTokens are deliberately NOT used for color — this is
+// a deliberate brand-identity template. Aesthetic: dark, gallery-like,
+// image-forward, minimal chrome. No gradients, no shadows, no rounded cards.
+//
+// Same PageBundle contract as the rest of the family — every section
+// (statement, FAQ, recent posts, sale mode, social, logo, theme) is honored,
+// just restyled to the austere look.
+
+import type { PageBundle } from '../../lib/page-bundle';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { extractCleanDomainName, extractDisplayName } from '../../lib/navigationHelper';
+import { transformFaqSectionsToHtml } from '../../lib/faq-api-client';
+import { shouldShowSellingUI } from '../../lib/selling-api-client';
+import ConnectionModal from '../../components/ConnectionModal.astro';
+import EmailCaptureModal from '../../components/EmailCaptureModal.astro';
+import PurchaseModal from '../../components/parking/PurchaseModal.astro';
+import ModalDispatch from '../../components/site/ModalDispatch.astro';
+
+export type Props = PageBundle;
+
+// ─── Locked brand palette (design.md mandate) ──────────────────────────────
+const LUMEN_BG = '#0B0B0C';      // near-black background
+const LUMEN_TEXT = '#FFFFFF';    // white text
+const LUMEN_ACCENT = '#C9A24B';  // single muted gold accent
+const LUMEN_MUTED = '#8A8A8E';   // dim grey for secondary text / rules
+
+const {
+  hostname,
+  domainConfig,
+  aiData,
+  apiBlogPosts,
+  newFaqApiResponse,
+  sellingData,
+  valuationData,
+  themeTokens,
+  themeColor,
+  businessType,
+  siteType,
+  apiUrl,
+  emailCaptureEnabled,
+} = Astro.props as PageBundle;
+
+const cleanDomainName = extractCleanDomainName(domainConfig, hostname);
+const displayDomainName = extractDisplayName(domainConfig, hostname);
+
+type SaleMode = 'warming' | 'not_selling' | 'actively_selling' | 'actively_selling_doma';
+function normalizeSaleMode(raw: string | undefined | null): SaleMode {
+  const s = String(raw ?? '').replace(/-/g, '_');
+  if (s === 'building_my_vision' || s === 'warming') return 'warming';
+  if (s === 'open_to_offers' || s === 'not_selling') return 'not_selling';
+  if (s === 'actively_selling_doma') return 'actively_selling_doma';
+  if (s === 'actively_selling') return 'actively_selling';
+  return 'not_selling';
+}
+const mode: SaleMode = normalizeSaleMode(siteType);
+
+const showSelling = !!sellingData && shouldShowSellingUI(siteType, sellingData);
+
+const sellingPriceLabel: string | null = (() => {
+  if (!sellingData) return null;
+  if (sellingData.show_price === false) return null;
+  if (sellingData.price) return `${sellingData.currency || 'USD'} ${sellingData.price}`;
+  if (sellingData.minimum_offer) return `From ${sellingData.currency || 'USD'} ${sellingData.minimum_offer}`;
+  return null;
+})();
+
+const rawFaqs: any[] = (newFaqApiResponse?.data as any)?.faqs ?? [];
+const faqItems: { question: string; answer: string }[] = rawFaqs
+  .filter((f: any) => f?.question)
+  .map((f: any) => ({ question: f.question, answer: transformFaqSectionsToHtml(f) }));
+
+const positioning: string = aiData?.dna?.positioning || '';
+const statement: string =
+  domainConfig?.business_info?.description ||
+  (aiData?.content_blurb as any)?.about ||
+  positioning ||
+  '';
+
+const contactEmailReal: string =
+  domainConfig?.point_of_contact?.email || domainConfig?.poc_email || '';
+const contactEmail: string = contactEmailReal || `hello@${cleanDomainName}`;
+
+const socialHandles: Record<string, string> =
+  domainConfig?.social_config?.social_handles ??
+  domainConfig?.social_handles ??
+  {};
+function socialUrl(platform: string, handle: string): string {
+  const h = String(handle).replace(/^@/, '');
+  switch (platform) {
+    case 'twitter':   return `https://twitter.com/${h}`;
+    case 'linkedin':  return `https://www.linkedin.com/in/${h}`;
+    case 'instagram': return `https://instagram.com/${h}`;
+    case 'github':    return `https://github.com/${h}`;
+    default:          return `https://${platform}.com/${h}`;
+  }
+}
+const visibleSocials = Object.entries(socialHandles)
+  .filter(([_, v]) => !!v && typeof v === 'string');
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+const ctaActionable: boolean =
+  (mode === 'warming' && emailCaptureEnabled) ||
+  (mode === 'not_selling' && showSelling) ||
+  (mode === 'actively_selling' && showSelling) ||
+  (mode === 'actively_selling_doma' && !!sellingData?.listing_url);
+
+const layoutProps = {
+  domainName: cleanDomainName,
+  domainDisplayName: displayDomainName,
+  isForSale: businessType === 'domain-sale',
+  title: `${displayDomainName}${showSelling ? ' — Available' : ''}`,
+  description:
+    domainConfig?.business_info?.description ||
+    (aiData?.content_blurb as any)?.about ||
+    `${displayDomainName} — photography studio.`,
+  businessType: businessType as any,
+  themeColor,
+  themeTokens,
+  logoUrl: domainConfig?.domain_details?.full_logo || domainConfig?.domain_details?.logo,
+  faviconUrl: domainConfig?.brand_mark?.favicon_16_url || domainConfig?.domain_details?.favicon_url,
+  faviconUrl32: domainConfig?.brand_mark?.favicon_32_url,
+  appleTouchIconUrl: domainConfig?.brand_mark?.apple_touch_icon_url,
+  androidChrome192Url: domainConfig?.brand_mark?.android_chrome_192_url,
+  androidChrome512Url: domainConfig?.brand_mark?.android_chrome_512_url,
+  ogImage:
+    domainConfig?.brand_mark?.android_chrome_512_url ||
+    domainConfig?.brand_mark?.android_chrome_192_url ||
+    domainConfig?.brand_mark?.apple_touch_icon_url ||
+    undefined,
+  faqItems,
+  breadcrumbs: [{ name: displayDomainName, url: `https://${cleanDomainName}` }],
+};
+
+const year = new Date().getFullYear();
+---
+
+<BaseLayout {...layoutProps}>
+  <main
+    style={`background-color: ${LUMEN_BG}; color: ${LUMEN_TEXT}; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; min-height: 100vh;`}
+  >
+
+    {/* ─── 1. MINIMAL HERO ───────────────────────────────────────────
+         Domain name in light uppercase, centered, lots of negative space,
+         a small "Inquire" CTA underneath. */}
+    <section
+      class="flex flex-col items-center justify-center text-center px-6"
+      style="min-height: 80vh;"
+    >
+      <h1
+        class="font-light uppercase"
+        style={`color: ${LUMEN_TEXT}; letter-spacing: 0.5em; font-size: clamp(1.75rem, 6vw, 4rem); line-height: 1.1; font-weight: 200;`}
+      >
+        {displayDomainName}
+      </h1>
+
+      {ctaActionable && (
+        <div class="mt-12">
+          {mode === 'warming' && emailCaptureEnabled && (
+            <button
+              type="button"
+              id="contact-us"
+              data-action="#email-capture"
+              class="uppercase"
+              style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.3em; font-size: 0.7rem; font-weight: 300; background: none; border: none; border-bottom: 1px solid ${LUMEN_ACCENT}; padding-bottom: 4px; cursor: pointer;`}
+            >
+              Inquire
+            </button>
+          )}
+          {(mode === 'not_selling' || mode === 'actively_selling') && showSelling && (
+            <button
+              type="button"
+              id={mode === 'not_selling' ? 'make-offer' : 'buy-now'}
+              data-has-marketplace={sellingData?.listing_url ? 'true' : 'false'}
+              data-marketplace-url={sellingData?.listing_url || ''}
+              data-platform={sellingData?.platform || ''}
+              data-price={sellingPriceLabel || ''}
+              data-listing-type={sellingData?.listing_type || ''}
+              class="uppercase"
+              style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.3em; font-size: 0.7rem; font-weight: 300; background: none; border: none; border-bottom: 1px solid ${LUMEN_ACCENT}; padding-bottom: 4px; cursor: pointer;`}
+            >
+              Inquire
+            </button>
+          )}
+          {mode === 'actively_selling_doma' && sellingData?.listing_url && (
+            <a
+              href={sellingData.listing_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="uppercase inline-block"
+              style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.3em; font-size: 0.7rem; font-weight: 300; text-decoration: none; border-bottom: 1px solid ${LUMEN_ACCENT}; padding-bottom: 4px;`}
+            >
+              Inquire
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+
+    {/* ─── 2. STATEMENT PARAGRAPH ───────────────────────────────────
+         Centered, max ~60ch. */}
+    {statement && (
+      <section class="px-6 py-24">
+        <p
+          class="mx-auto text-center"
+          style={`max-width: 60ch; color: ${LUMEN_TEXT}; font-weight: 300; font-size: 1.05rem; line-height: 1.9; opacity: 0.9;`}
+        >
+          {statement}
+        </p>
+      </section>
+    )}
+
+    {/* ─── 5. SALE MODE — understated single line, no loud banner ─────
+         (Section 5 in design.md; placed near the statement so it reads as
+         a quiet line, not a banner.) */}
+    {showSelling && sellingPriceLabel && (
+      <section class="px-6 pb-24">
+        <p
+          class="mx-auto text-center uppercase"
+          style={`color: ${LUMEN_MUTED}; letter-spacing: 0.25em; font-size: 0.7rem; font-weight: 300;`}
+        >
+          {mode === 'actively_selling_doma' ? 'Listed' : 'Available'} · <span style={`color: ${LUMEN_ACCENT};`}>{sellingPriceLabel}</span>
+        </p>
+      </section>
+    )}
+
+    {/* ─── 3. FAQ — two-column on desktop, single column on mobile ──── */}
+    {faqItems.length > 0 && (
+      <section class="px-6 py-20" style={`border-top: 1px solid rgba(255,255,255,0.08);`}>
+        <div class="max-w-5xl mx-auto">
+          <p
+            class="uppercase mb-12 text-center"
+            style={`color: ${LUMEN_MUTED}; letter-spacing: 0.4em; font-size: 0.65rem; font-weight: 300;`}
+          >
+            Questions
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-16 gap-y-12">
+            {faqItems.map((q) => (
+              <div>
+                <h3
+                  class="mb-3"
+                  style={`color: ${LUMEN_TEXT}; font-weight: 400; font-size: 0.95rem; letter-spacing: 0.02em;`}
+                >
+                  {q.question}
+                </h3>
+                <div
+                  class="prose prose-invert prose-sm max-w-none"
+                  style={`color: ${LUMEN_MUTED}; font-weight: 300; line-height: 1.8; font-size: 0.9rem;`}
+                  set:html={q.answer}
+                ></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── 4. RECENT POSTS — simple text list (date + title), not cards ─ */}
+    {apiBlogPosts.length > 0 && (
+      <section class="px-6 py-20" style={`border-top: 1px solid rgba(255,255,255,0.08);`}>
+        <div class="max-w-3xl mx-auto">
+          <div class="flex items-baseline justify-between mb-10">
+            <p
+              class="uppercase"
+              style={`color: ${LUMEN_MUTED}; letter-spacing: 0.4em; font-size: 0.65rem; font-weight: 300;`}
+            >
+              Recent
+            </p>
+            <a
+              href="/blog"
+              class="uppercase"
+              style={`color: ${LUMEN_ACCENT}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; text-decoration: none;`}
+            >
+              All →
+            </a>
+          </div>
+          <ul>
+            {apiBlogPosts.slice(0, 6).map((post: any) => (
+              <li style={`border-bottom: 1px solid rgba(255,255,255,0.08);`}>
+                <a
+                  href={`/blog/${post.slug || post.id}`}
+                  class="flex items-baseline gap-6 py-5 group"
+                  style="text-decoration: none;"
+                >
+                  <span
+                    class="uppercase flex-shrink-0"
+                    style={`color: ${LUMEN_MUTED}; letter-spacing: 0.15em; font-size: 0.7rem; font-weight: 300; width: 7rem;`}
+                  >
+                    {formatDate(post.publishedAt)}
+                  </span>
+                  <span
+                    class="flex-1"
+                    style={`color: ${LUMEN_TEXT}; font-weight: 300; font-size: 1rem;`}
+                  >
+                    {post.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    {/* ─── 6. FOOTER — social handles as small uppercase links ──────── */}
+    <footer class="px-6 py-16" style={`border-top: 1px solid rgba(255,255,255,0.08);`}>
+      <div class="max-w-5xl mx-auto flex flex-col items-center gap-8">
+        {visibleSocials.length > 0 && (
+          <div class="flex justify-center gap-8 flex-wrap">
+            {visibleSocials.map(([platform, handle]) => (
+              <a
+                href={socialUrl(platform, handle)}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="uppercase"
+                style={`color: ${LUMEN_MUTED}; letter-spacing: 0.25em; font-size: 0.65rem; font-weight: 300; text-decoration: none;`}
+              >
+                {platform}
+              </a>
+            ))}
+          </div>
+        )}
+        <div class="flex items-center gap-6">
+          <span
+            class="uppercase"
+            style={`color: ${LUMEN_MUTED}; letter-spacing: 0.3em; font-size: 0.6rem; font-weight: 300;`}
+          >
+            {displayDomainName}
+          </span>
+          {contactEmailReal && (
+            <a
+              href={`mailto:${contactEmailReal}`}
+              style={`color: ${LUMEN_ACCENT}; font-size: 0.65rem; font-weight: 300; text-decoration: none; letter-spacing: 0.1em;`}
+            >
+              {contactEmailReal}
+            </a>
+          )}
+          <span style={`color: ${LUMEN_MUTED}; font-size: 0.6rem; font-weight: 300; letter-spacing: 0.1em;`}>© {year}</span>
+        </div>
+      </div>
+    </footer>
+
+    {/* ─── MODALS ─── Same wiring as the reference template. */}
+    <ConnectionModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      contactEmail={contactEmail}
+      baseUrl={apiUrl}
+    />
+    <EmailCaptureModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      baseUrl={apiUrl}
+    />
+    <PurchaseModal themeTokens={themeTokens} />
+  </main>
+
+  <ModalDispatch />
+</BaseLayout>

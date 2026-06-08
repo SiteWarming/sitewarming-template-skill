@@ -1,0 +1,165 @@
+---
+// ─── EvaltestAcmeBlogList ─────────────────────────────────────────────────
+// /blog body for domains using the evaltest-acme (Acme Mountain Tours) variant.
+//
+// Brand-identity template: FIXED palette (forest green / sand / off-white),
+// serif display headings, Inter body — matches Layout.astro. The 4-prop
+// signature (posts / pagination / themeTokens / displayDomainName) is the same
+// as the sibling org-private templates so the blog route dispatch compiles.
+
+import type { BlogPost } from '../../utils/blogUtils';
+
+interface ThemeTokens {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
+interface Props {
+  posts: BlogPost[];
+  pagination: {
+    page: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  } | null;
+  themeTokens: ThemeTokens;
+  displayDomainName: string;
+}
+
+const { posts, pagination, displayDomainName } = Astro.props;
+
+// Fixed brand palette (Acme Mountain Tours) — see Layout.astro.
+const BRAND = {
+  primary: '#1B4332',
+  accent: '#E9C46A',
+  background: '#FDFCF7',
+  text: '#1A1A1A',
+} as const;
+const SERIF = "'Fraunces', 'Georgia', 'Times New Roman', serif";
+const SANS = "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+function formatDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+---
+
+<main style={`background-color: ${BRAND.background}; color: ${BRAND.text}; font-family: ${SANS};`}>
+
+  {/* Hero banner */}
+  <section class="relative px-6 py-24 md:py-28 overflow-hidden" style={`background-color: ${BRAND.primary};`}>
+    <div
+      class="absolute inset-0 opacity-10 pointer-events-none"
+      style="background-image: repeating-linear-gradient(115deg, transparent, transparent 80px, rgba(255,255,255,0.5) 80px, rgba(255,255,255,0.5) 81px);"
+      aria-hidden="true"
+    ></div>
+    <div class="relative max-w-4xl mx-auto text-center" style={`color: ${BRAND.background};`}>
+      <p class="text-xs font-semibold uppercase tracking-[0.45em] mb-5" style={`color: ${BRAND.accent};`}>
+        Dispatches · {displayDomainName}
+      </p>
+      <h1
+        class="text-4xl md:text-5xl lg:text-6xl font-semibold leading-[1.05] tracking-tight mb-4"
+        style={`font-family: ${SERIF};`}
+      >
+        Stories from the trail.
+      </h1>
+      {posts.length > 0 && pagination && (
+        <p class="text-sm uppercase tracking-[0.25em] font-semibold opacity-80">
+          Page {pagination.page} of {pagination.totalPages}
+        </p>
+      )}
+    </div>
+  </section>
+
+  {posts.length === 0 ? (
+    <section class="py-24 px-6">
+      <div class="max-w-2xl mx-auto text-center">
+        <p class="text-lg" style="color: #777;">No stories yet — check back soon.</p>
+      </div>
+    </section>
+  ) : (
+    <section class="py-16 md:py-20 px-6">
+      <div class="max-w-6xl mx-auto">
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-10">
+          {posts.map((post) => {
+            const featuredImg = post.media?.featuredImage?.url;
+            const altText = post.media?.featuredImage?.alt || post.title;
+            return (
+              <article class="group">
+                <a href={`/blog/${post.slug}`} class="block">
+                  {featuredImg ? (
+                    <div class="aspect-[16/10] overflow-hidden rounded-2xl mb-5" style="background-color: #eee;">
+                      <img
+                        src={featuredImg}
+                        alt={altText}
+                        loading="lazy"
+                        class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      class="aspect-[16/10] w-full rounded-2xl mb-5"
+                      style={`background: linear-gradient(135deg, ${BRAND.primary}22, ${BRAND.accent}33);`}
+                    ></div>
+                  )}
+
+                  <div class="flex items-center gap-3 mb-3 text-xs uppercase tracking-[0.2em] font-semibold" style="color: #999;">
+                    {post.publishedAt && <span>{formatDate(post.publishedAt)}</span>}
+                    {post.publishedAt && post.readingTime && <span class="opacity-50">·</span>}
+                    {post.readingTime && <span>{post.readingTime} min</span>}
+                  </div>
+
+                  <h2
+                    class="text-xl md:text-2xl font-semibold leading-snug group-hover:underline mb-2"
+                    style={`font-family: ${SERIF}; color: ${BRAND.text};`}
+                  >
+                    {post.title}
+                  </h2>
+                  {post.excerpt && (
+                    <p class="text-sm leading-relaxed line-clamp-3" style="color: #555;">{post.excerpt}</p>
+                  )}
+                </a>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Pagination */}
+        {pagination && pagination.totalPages > 1 && (
+          <div class="mt-16 flex items-center justify-center gap-3">
+            {pagination.hasPreviousPage ? (
+              <a
+                href={`/blog?page=${pagination.page - 1}`}
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border-2 transition-colors"
+                style={`border-color: ${BRAND.primary}; color: ${BRAND.primary};`}
+              >
+                ← Previous
+              </a>
+            ) : (
+              <span class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border-2 cursor-not-allowed" style="border-color: rgba(0,0,0,0.1); color: rgba(0,0,0,0.3);">
+                ← Previous
+              </span>
+            )}
+            {pagination.hasNextPage ? (
+              <a
+                href={`/blog?page=${pagination.page + 1}`}
+                class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm shadow-md hover:-translate-y-0.5 transition-all"
+                style={`background-color: ${BRAND.primary}; color: ${BRAND.background};`}
+              >
+                Next →
+              </a>
+            ) : (
+              <span class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-sm border-2 cursor-not-allowed" style="border-color: rgba(0,0,0,0.1); color: rgba(0,0,0,0.3);">
+                Next →
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+</main>

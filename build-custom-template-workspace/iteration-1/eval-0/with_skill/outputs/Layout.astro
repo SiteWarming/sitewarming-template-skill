@@ -1,0 +1,581 @@
+---
+// ─── LayoutEvaltestAcme ───────────────────────────────────────────────────
+// Custom org_private template — "Acme Mountain Tours" identity.
+//
+// Built from a customer design.md. Visibility / ownership is enforced by the
+// worker; astro just renders. Registered in src/lib/template-registry.ts.
+//
+// Design intent (from design.md):
+//   - Rugged, premium adventure-travel brand. Confident but warm, editorial.
+//   - Palette: deep forest green primary, warm sand accent, off-white bg,
+//     near-black text. Real domain theme tokens take priority; the design
+//     palette is used as the fallback/accent flavor.
+//   - Big serif display headings (Fraunces), clean sans body (Inter).
+//   - Full-bleed hero: domain wordmark as serif headline, one-line tagline,
+//     a single prominent sand-accent CTA. Asking price surfaced near the hero
+//     when the domain is in selling mode.
+//   - Short two-column about/pitch band below the hero.
+//   - FAQ as an accordion-feel stacked list (bold questions, muted answers).
+//   - "Latest stories" strip: up to 3 recent blog posts as cards.
+//   - Footer with social handles as simple text links.
+//
+// Same PageBundle contract as the rest of the v2+ family — every section
+// (FAQ, blogs, selling, social, valuation, sale-mode, logo, theme) is honored.
+
+import type { PageBundle } from '../../lib/page-bundle';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getContrastingTextColor } from '../../data/themeTokens';
+import { extractCleanDomainName, extractDisplayName } from '../../lib/navigationHelper';
+import { transformFaqSectionsToHtml } from '../../lib/faq-api-client';
+import { shouldShowSellingUI } from '../../lib/selling-api-client';
+import ConnectionModal from '../../components/ConnectionModal.astro';
+import EmailCaptureModal from '../../components/EmailCaptureModal.astro';
+import PurchaseModal from '../../components/parking/PurchaseModal.astro';
+import ModalDispatch from '../../components/site/ModalDispatch.astro';
+
+export type Props = PageBundle;
+
+const {
+  hostname,
+  domainConfig,
+  aiData,
+  apiBlogPosts,
+  newFaqApiResponse,
+  sellingData,
+  valuationData,
+  themeTokens,
+  themeColor,
+  businessType,
+  siteType,
+  apiUrl,
+  emailCaptureEnabled,
+} = Astro.props as PageBundle;
+
+// ─── Design palette (fallback flavor) ──────────────────────────────────────
+// Real domain theme tokens always win; these are the design.md defaults used
+// as the accent / sand flavor so the brand reads correctly even when a domain
+// hasn't set a custom theme.
+const FOREST = '#1B4332';
+const SAND = '#E9C46A';
+const CREAM = '#FDFCF7';
+const INK = '#1A1A1A';
+
+const primary = themeTokens.primary || FOREST;
+const accent = themeTokens.accent || SAND;
+const cleanDomainName = extractCleanDomainName(domainConfig, hostname);
+const displayDomainName = extractDisplayName(domainConfig, hostname);
+const textOnPrimary = getContrastingTextColor(primary);
+const textOnAccent = getContrastingTextColor(accent);
+
+// ─── Sale mode ──────────────────────────────────────────────────────────────
+type SaleMode = 'warming' | 'not_selling' | 'actively_selling' | 'actively_selling_doma';
+function normalizeSaleMode(raw: string | undefined | null): SaleMode {
+  const s = String(raw ?? '').replace(/-/g, '_');
+  if (s === 'building_my_vision' || s === 'warming') return 'warming';
+  if (s === 'open_to_offers' || s === 'not_selling') return 'not_selling';
+  if (s === 'actively_selling_doma') return 'actively_selling_doma';
+  if (s === 'actively_selling') return 'actively_selling';
+  return 'not_selling';
+}
+const mode: SaleMode = normalizeSaleMode(siteType);
+
+const showSelling = !!sellingData && shouldShowSellingUI(siteType, sellingData);
+const acceptOffers = !!sellingData && (sellingData.listing_type === 'offer_minimum' || sellingData.listing_type === 'best_offer');
+
+const heroCtaIsActionable: boolean =
+  (mode === 'warming' && emailCaptureEnabled) ||
+  (mode === 'not_selling' && showSelling) ||
+  (mode === 'actively_selling' && showSelling) ||
+  (mode === 'actively_selling_doma' && !!sellingData?.listing_url);
+
+const sellingPriceLabel: string | null = (() => {
+  if (!sellingData) return null;
+  if (sellingData.show_price === false) return null;
+  if (sellingData.price) return `${sellingData.currency || 'USD'} ${sellingData.price}`;
+  if (sellingData.minimum_offer) return `From ${sellingData.currency || 'USD'} ${sellingData.minimum_offer}`;
+  return null;
+})();
+
+// ─── FAQ ──────────────────────────────────────────────────────────────────
+const rawFaqs: any[] = (newFaqApiResponse?.data as any)?.faqs ?? [];
+const faqItems: { question: string; answer: string }[] = rawFaqs
+  .filter((f: any) => f?.question)
+  .map((f: any) => ({ question: f.question, answer: transformFaqSectionsToHtml(f) }));
+
+// ─── AI narrative (about / pitch band) ──────────────────────────────────────
+const positioning: string = aiData?.dna?.positioning || '';
+const targetAudience: string = (aiData?.dna?.target_audience as any)?.demographic || '';
+const category: string = aiData?.classification?.category || '';
+const cluster: string = aiData?.classification?.cluster || '';
+const aboutText: string =
+  (aiData?.content_blurb as any)?.about ||
+  domainConfig?.business_info?.description ||
+  '';
+const marketText: string =
+  (aiData?.content_blurb as any)?.marketOpportunity || '';
+
+const valuationDisplay: string | null = (() => {
+  if (!valuationData) return null;
+  if (valuationData.showRange && valuationData.compositeLow && valuationData.compositeHigh) {
+    return `${valuationData.compositeCurrency || 'USD'} ${valuationData.compositeLow}–${valuationData.compositeHigh}`;
+  }
+  if (valuationData.compositeEstimate) {
+    return `${valuationData.compositeCurrency || 'USD'} ${valuationData.compositeEstimate}`;
+  }
+  return null;
+})();
+
+// ─── Contact + social ──────────────────────────────────────────────────────
+const contactEmailReal: string =
+  domainConfig?.point_of_contact?.email || domainConfig?.poc_email || '';
+const contactEmail: string = contactEmailReal || `hello@${cleanDomainName}`;
+
+const socialHandles: Record<string, string> =
+  domainConfig?.social_config?.social_handles ??
+  domainConfig?.social_handles ??
+  {};
+function socialUrl(platform: string, handle: string): string {
+  const h = String(handle).replace(/^@/, '');
+  switch (platform) {
+    case 'twitter':   return `https://twitter.com/${h}`;
+    case 'linkedin':  return `https://www.linkedin.com/in/${h}`;
+    case 'instagram': return `https://instagram.com/${h}`;
+    case 'github':    return `https://github.com/${h}`;
+    default:          return `https://${platform}.com/${h}`;
+  }
+}
+function socialLabel(platform: string, handle: string): string {
+  const h = String(handle).replace(/^@/, '');
+  switch (platform) {
+    case 'linkedin': return `in/${h}`;
+    case 'github':   return `/${h}`;
+    default:         return `@${h}`;
+  }
+}
+const visibleSocials = Object.entries(socialHandles)
+  .filter(([_, v]) => !!v && typeof v === 'string');
+
+// ─── BaseLayout head props ──────────────────────────────────────────────────
+const layoutProps = {
+  domainName: cleanDomainName,
+  domainDisplayName: displayDomainName,
+  isForSale: businessType === 'domain-sale',
+  title: `${displayDomainName}${showSelling ? ' — Available' : ''}`,
+  description:
+    domainConfig?.business_info?.description ||
+    aboutText ||
+    `${displayDomainName} — a premium adventure-travel domain.`,
+  businessType: businessType as any,
+  themeColor: primary,
+  themeTokens,
+  logoUrl: domainConfig?.domain_details?.full_logo || domainConfig?.domain_details?.logo,
+  faviconUrl: domainConfig?.brand_mark?.favicon_16_url || domainConfig?.domain_details?.favicon_url,
+  faviconUrl32: domainConfig?.brand_mark?.favicon_32_url,
+  appleTouchIconUrl: domainConfig?.brand_mark?.apple_touch_icon_url,
+  androidChrome192Url: domainConfig?.brand_mark?.android_chrome_192_url,
+  androidChrome512Url: domainConfig?.brand_mark?.android_chrome_512_url,
+  ogImage:
+    domainConfig?.brand_mark?.android_chrome_512_url ||
+    domainConfig?.brand_mark?.android_chrome_192_url ||
+    domainConfig?.brand_mark?.apple_touch_icon_url ||
+    undefined,
+  faqItems,
+  breadcrumbs: [{ name: displayDomainName, url: `https://${cleanDomainName}` }],
+};
+
+const year = new Date().getFullYear();
+const logoUrl = domainConfig?.domain_details?.logo;
+
+const tagline = (() => {
+  if (positioning) return positioning;
+  return (
+    domainConfig?.business_info?.tagline ||
+    aboutText ||
+    `${displayDomainName} — rugged journeys, premium domains.`
+  );
+})();
+
+// Fonts: Fraunces (serif display) + Inter (sans body), per design.md.
+const serif = "'Fraunces', 'Georgia', 'Times New Roman', serif";
+const sans = "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+---
+
+<BaseLayout {...layoutProps}>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <main style={`background-color: ${CREAM}; color: ${INK}; font-family: ${sans};`}>
+
+    {/* ─── HEADER NAV (over hero) ───────────────────────────────────── */}
+    <nav class="absolute top-0 left-0 right-0 z-30 px-6 py-6">
+      <div class="max-w-6xl mx-auto flex items-center justify-between" style={`color: ${textOnPrimary};`}>
+        <div class="flex items-center gap-3">
+          {logoUrl && (
+            <img src={logoUrl} alt="logo" width="40" height="40" class="w-10 h-10 rounded-full object-contain bg-white/90 p-1" />
+          )}
+          <span class="font-semibold text-lg" style={`font-family: ${serif}; letter-spacing: 0.02em;`}>{displayDomainName}</span>
+        </div>
+        <div class="hidden md:flex items-center gap-8 text-sm font-medium">
+          <a href="#about" class="hover:opacity-75 transition-opacity">About</a>
+          {faqItems.length > 0 && <a href="#faq" class="hover:opacity-75 transition-opacity">FAQ</a>}
+          {apiBlogPosts.length > 0 && <a href="#stories" class="hover:opacity-75 transition-opacity">Stories</a>}
+        </div>
+      </div>
+    </nav>
+
+    {/* ─── FULL-BLEED HERO ─────────────────────────────────────────── */}
+    <section class="relative min-h-[82vh] flex items-center justify-center text-center px-6 overflow-hidden">
+      <div
+        class="absolute inset-0"
+        style={`background: linear-gradient(160deg, ${primary} 0%, ${primary}e6 55%, ${INK} 100%);`}
+      ></div>
+      {/* Subtle topographic "ridge" lines */}
+      <div
+        class="absolute inset-0 opacity-[0.08] pointer-events-none"
+        style="background-image: repeating-linear-gradient(135deg, transparent, transparent 48px, rgba(255,255,255,0.6) 48px, rgba(255,255,255,0.6) 49px);"
+        aria-hidden="true"
+      ></div>
+
+      <div class="relative max-w-3xl mx-auto pt-28 pb-24" style={`color: ${textOnPrimary};`}>
+        <p class="text-xs font-bold uppercase tracking-[0.42em] mb-7 opacity-90">
+          {mode === 'warming' && '— A Destination in the Making —'}
+          {mode === 'not_selling' && '— Premium Adventure Domain —'}
+          {mode === 'actively_selling' && '— Now Available —'}
+          {mode === 'actively_selling_doma' && '— Listed on DOMA —'}
+        </p>
+
+        <h1
+          class="text-5xl md:text-7xl font-bold leading-[1.04] tracking-tight mb-7"
+          style={`font-family: ${serif};`}
+        >
+          {displayDomainName}
+        </h1>
+
+        <p class="text-lg md:text-xl leading-relaxed max-w-xl mx-auto mb-9 opacity-95">
+          {tagline}
+        </p>
+
+        {/* Asking price surfaced near the hero in selling mode */}
+        {showSelling && sellingPriceLabel && (
+          <div class="inline-flex items-baseline gap-3 mb-9 px-6 py-3 rounded-full" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(4px);">
+            <span class="text-xs uppercase tracking-[0.25em] font-semibold opacity-80">Asking</span>
+            <span class="text-2xl font-bold" style={`font-family: ${serif};`}>{sellingPriceLabel}</span>
+          </div>
+        )}
+
+        {/* Single prominent sand-accent CTA */}
+        <div class="flex justify-center">
+          {mode === 'warming' && emailCaptureEnabled && (
+            <button
+              type="button"
+              id="contact-us"
+              data-action="#email-capture"
+              class="inline-flex items-center gap-2 px-9 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all"
+              style={`background-color: ${accent}; color: ${textOnAccent};`}
+            >
+              Get in Touch →
+            </button>
+          )}
+          {(mode === 'not_selling') && showSelling && (
+            <button
+              type="button"
+              id="make-offer"
+              class="inline-flex items-center gap-2 px-9 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all"
+              style={`background-color: ${accent}; color: ${textOnAccent};`}
+            >
+              Make an Offer →
+            </button>
+          )}
+          {mode === 'actively_selling' && showSelling && (
+            <button
+              type="button"
+              id="buy-now"
+              data-has-marketplace={sellingData?.listing_url ? 'true' : 'false'}
+              data-marketplace-url={sellingData?.listing_url || ''}
+              data-platform={sellingData?.platform || ''}
+              data-price={sellingPriceLabel || ''}
+              data-listing-type={sellingData?.listing_type || ''}
+              class="inline-flex items-center gap-2 px-9 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all"
+              style={`background-color: ${accent}; color: ${textOnAccent};`}
+            >
+              {sellingData?.custom_cta || 'Acquire This Domain'} →
+            </button>
+          )}
+          {mode === 'actively_selling_doma' && sellingData?.listing_url && (
+            <a
+              href={sellingData.listing_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-9 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-xl hover:shadow-2xl transition-all"
+              style={`background-color: ${accent}; color: ${textOnAccent};`}
+            >
+              View on DOMA ↗
+            </a>
+          )}
+          {!heroCtaIsActionable && (
+            <a
+              href="#about"
+              class="inline-flex items-center gap-2 px-9 py-4 rounded-full font-bold text-sm uppercase tracking-wider border-2 transition-colors"
+              style={`border-color: ${accent}; color: ${accent};`}
+            >
+              Explore the Story
+            </a>
+          )}
+        </div>
+
+        {(cluster || category) && (
+          <div class="mt-12 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/12 backdrop-blur-sm border border-white/20 text-xs uppercase tracking-[0.2em] font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full" style={`background-color: ${accent};`}></span>
+            <span>{cluster}{cluster && category && ' · '}{category}</span>
+          </div>
+        )}
+      </div>
+    </section>
+
+    {/* ─── ABOUT / PITCH BAND — two columns on desktop ─────────────── */}
+    {(aboutText || marketText || targetAudience) && (
+      <section id="about" class="py-24 px-6" style={`background-color: ${CREAM};`}>
+        <div class="max-w-5xl mx-auto">
+          <div class="text-center mb-14">
+            <p class="text-xs font-bold uppercase tracking-[0.42em] mb-3" style={`color: ${primary};`}>The Story</p>
+            <h2 class="text-3xl md:text-4xl font-bold tracking-tight max-w-2xl mx-auto" style={`font-family: ${serif}; color: ${INK};`}>
+              {positioning || `Where ${displayDomainName} is headed.`}
+            </h2>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-10 md:gap-14 items-start">
+            <div class="space-y-5">
+              {aboutText && (
+                <p class="text-lg leading-relaxed" style={`color: ${INK}; white-space: pre-line;`}>{aboutText}</p>
+              )}
+            </div>
+            <div class="space-y-5">
+              {marketText && (
+                <p class="text-lg leading-relaxed" style={`color: ${INK}; white-space: pre-line;`}>{marketText}</p>
+              )}
+              {targetAudience && (
+                <div class="mt-2 p-6 rounded-2xl border" style={`background-color: ${accent}1a; border-color: ${accent}55;`}>
+                  <p class="text-xs font-bold uppercase tracking-[0.3em] mb-2" style={`color: ${primary};`}>Made for</p>
+                  <p class="text-lg font-medium leading-relaxed" style={`font-family: ${serif}; color: ${INK};`}>{targetAudience}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── ACQUIRE — booking-style card ────────────────────────────── */}
+    {(showSelling || (valuationData && valuationDisplay)) && (
+      <section id="acquire" class="py-20 px-6" style={`background-color: ${primary}; color: ${textOnPrimary};`}>
+        <div class="max-w-3xl mx-auto text-center">
+          <p class="text-xs font-bold uppercase tracking-[0.42em] mb-3" style={`color: ${accent};`}>Acquire</p>
+          <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-10" style={`font-family: ${serif};`}>
+            Make {displayDomainName} yours.
+          </h2>
+
+          <div class="bg-white rounded-3xl shadow-2xl overflow-hidden text-left" style={`color: ${INK};`}>
+            <div class="px-8 md:px-10 py-6 border-b" style={`border-color: #00000010; background: linear-gradient(135deg, ${accent}22, transparent);`}>
+              <p class="text-xs font-bold uppercase tracking-[0.3em] mb-1" style={`color: ${primary};`}>
+                {mode === 'actively_selling' ? 'Available Now' : mode === 'actively_selling_doma' ? 'Listed on DOMA' : 'Open to Offers'}
+              </p>
+              <h3 class="text-2xl font-bold" style={`font-family: ${serif};`}>{displayDomainName}</h3>
+            </div>
+            <div class="px-8 md:px-10 py-8 space-y-5">
+              {sellingPriceLabel && (
+                <div class="flex items-baseline justify-between pb-5 border-b" style="border-color: #00000010;">
+                  <span class="text-xs uppercase tracking-wider font-semibold text-stone-500">Asking price</span>
+                  <span class="text-3xl font-bold" style={`font-family: ${serif};`}>{sellingPriceLabel}</span>
+                </div>
+              )}
+              {valuationData && valuationDisplay && (
+                <div class="flex items-center justify-between text-sm">
+                  <span class="uppercase tracking-wider text-stone-500 text-xs">{valuationData.publicLabel || 'Estimated value'}</span>
+                  <span class="font-semibold">{valuationDisplay}</span>
+                </div>
+              )}
+              {(cluster || category) && (
+                <div class="flex items-center justify-between text-sm">
+                  <span class="uppercase tracking-wider text-stone-500 text-xs">Category</span>
+                  <span class="font-semibold">{cluster}{cluster && category && ' · '}{category}</span>
+                </div>
+              )}
+
+              <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                {mode === 'actively_selling' && showSelling && (
+                  <button
+                    type="button"
+                    data-modal="buy-now"
+                    data-has-marketplace={sellingData?.listing_url ? 'true' : 'false'}
+                    data-marketplace-url={sellingData?.listing_url || ''}
+                    data-platform={sellingData?.platform || ''}
+                    data-price={sellingPriceLabel || ''}
+                    data-listing-type={sellingData?.listing_type || ''}
+                    class="flex-1 inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+                    style={`background-color: ${accent}; color: ${textOnAccent};`}
+                  >
+                    {sellingData?.custom_cta || 'Acquire This Domain'} →
+                  </button>
+                )}
+                {mode === 'actively_selling_doma' && sellingData?.listing_url && (
+                  <a
+                    href={sellingData.listing_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex-1 inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full font-bold text-sm uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
+                    style={`background-color: ${accent}; color: ${textOnAccent};`}
+                  >
+                    Acquire on DOMA ↗
+                  </a>
+                )}
+                {(mode === 'not_selling' || acceptOffers) && showSelling && (
+                  <button
+                    type="button"
+                    data-modal="make-offer"
+                    class="flex-1 inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full font-bold text-sm uppercase tracking-wider border-2 transition-colors"
+                    style={`border-color: ${primary}; color: ${primary};`}
+                  >
+                    Submit an Offer →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── LATEST STORIES — up to 3 recent posts ────────────────────── */}
+    {apiBlogPosts.length > 0 && (
+      <section id="stories" class="py-24 px-6" style={`background-color: ${CREAM};`}>
+        <div class="max-w-6xl mx-auto">
+          <div class="flex items-end justify-between flex-wrap gap-4 mb-12">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-[0.42em] mb-3" style={`color: ${primary};`}>Latest Stories</p>
+              <h2 class="text-3xl md:text-4xl font-bold tracking-tight" style={`font-family: ${serif}; color: ${INK};`}>
+                Notes from the trail.
+              </h2>
+            </div>
+            <a href="/blog" class="text-sm font-bold uppercase tracking-wider" style={`color: ${primary};`}>All stories →</a>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-7">
+            {apiBlogPosts.slice(0, 3).map((post: any) => (
+              <article class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow border border-stone-100">
+                <a href={`/blog/${post.slug || post.id}`} class="block">
+                  {post.media?.featuredImage?.url ? (
+                    <div class="aspect-[16/10] overflow-hidden bg-stone-100">
+                      <img src={post.media.featuredImage.url} alt={post.media.featuredImage.alt || ''} loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500" />
+                    </div>
+                  ) : (
+                    <div class="aspect-[16/10] w-full" style={`background: linear-gradient(135deg, ${primary}26, ${accent}22);`}></div>
+                  )}
+                  <div class="p-6">
+                    {post.readingTime && (
+                      <p class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500 mb-2">
+                        {post.readingTime} min read
+                      </p>
+                    )}
+                    <h3 class="text-xl font-bold leading-snug group-hover:underline mb-2" style={`font-family: ${serif}; color: ${INK};`}>
+                      {post.title}
+                    </h3>
+                    {post.excerpt && (
+                      <p class="text-stone-600 text-sm leading-relaxed line-clamp-3">{post.excerpt}</p>
+                    )}
+                  </div>
+                </a>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── FAQ — accordion-feel stacked list ────────────────────────── */}
+    {faqItems.length > 0 && (
+      <section id="faq" class="py-24 px-6" style={`background-color: ${primary}; color: ${textOnPrimary};`}>
+        <div class="max-w-3xl mx-auto">
+          <div class="text-center mb-12">
+            <p class="text-xs font-bold uppercase tracking-[0.42em] mb-3" style={`color: ${accent};`}>Questions</p>
+            <h2 class="text-3xl md:text-4xl font-bold tracking-tight" style={`font-family: ${serif};`}>
+              Before you set out.
+            </h2>
+          </div>
+          <div class="space-y-3">
+            {faqItems.map((q) => (
+              <details class="group bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow" style={`color: ${INK};`}>
+                <summary class="cursor-pointer flex justify-between items-center px-6 py-5 font-bold text-base list-none" style={`font-family: ${serif};`}>
+                  <span class="pr-4">{q.question}</span>
+                  <span class="text-2xl font-bold transition-transform group-open:rotate-45 flex-shrink-0" style={`color: ${accent};`}>+</span>
+                </summary>
+                <div class="px-6 pb-5 text-stone-600 leading-relaxed prose prose-sm max-w-none" set:html={q.answer}></div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* ─── FOOTER — social handles as simple text links ─────────────── */}
+    <footer class="py-14 px-6" style={`background-color: ${INK}; color: ${CREAM};`}>
+      <div class="max-w-6xl mx-auto">
+        <div class="flex items-start justify-between flex-wrap gap-8">
+          <div>
+            <span class="font-bold text-xl" style={`font-family: ${serif};`}>{displayDomainName}</span>
+            <p class="text-sm text-stone-400 mt-2 max-w-xs leading-relaxed">{tagline}</p>
+            {contactEmailReal && (
+              <a href={`mailto:${contactEmailReal}`} class="inline-block mt-4 text-sm text-stone-300 hover:text-white transition-colors">
+                {contactEmailReal}
+              </a>
+            )}
+          </div>
+
+          {visibleSocials.length > 0 && (
+            <div>
+              <p class="text-xs font-bold uppercase tracking-[0.3em] text-stone-500 mb-4">Follow along</p>
+              <ul class="space-y-2">
+                {visibleSocials.map(([platform, handle]) => (
+                  <li>
+                    <a
+                      href={socialUrl(platform, handle)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-sm text-stone-300 hover:text-white transition-colors capitalize"
+                    >
+                      {platform} <span class="text-stone-500 normal-case">{socialLabel(platform, handle)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div class="mt-12 pt-6 border-t flex items-center justify-between flex-wrap gap-4 text-xs uppercase tracking-[0.25em] text-stone-500" style="border-color: rgba(255,255,255,0.1);">
+          <span>© {year} {displayDomainName}</span>
+          <span>Powered by SiteWarming</span>
+        </div>
+      </div>
+    </footer>
+
+    {/* ─── MODALS ─── Same wiring as the other layouts. */}
+    <ConnectionModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      contactEmail={contactEmail}
+      baseUrl={apiUrl}
+    />
+    <EmailCaptureModal
+      themeTokens={themeTokens}
+      domainName={cleanDomainName}
+      baseUrl={apiUrl}
+    />
+    <PurchaseModal themeTokens={themeTokens} />
+  </main>
+
+  <ModalDispatch />
+</BaseLayout>

@@ -1,0 +1,40 @@
+
+> astro-domain-parking@0.0.1 build:original
+> astro build
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+15:44:03 [@astrojs/cloudflare] Enabling sessions with Cloudflare KV with the "SESSION" KV binding.
+15:44:03 [@astrojs/cloudflare] If you see the error "Invalid binding `SESSION`" in your build output, you need to add the binding to your wrangler config file.
+Browserslist: browsers data (caniuse-lite) is 7 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+15:44:03 [WARN] [adapter] Cloudflare does not support sharp at runtime. However, you can configure `imageService: "compile"` to optimize images with sharp on prerendered pages during build time.
+15:44:03 [vite] Re-optimizing dependencies because vite config has changed
+15:44:03 [content] Syncing content
+15:44:03 [content] Synced content
+15:44:03 [types] Generated 81ms
+15:44:03 [build] output: "server"
+15:44:03 [build] mode: "server"
+15:44:03 [build] directory: /home/tops/Desktop/sitewarming/sitewarming-template-skill/build-custom-template-workspace/worktrees/e0-skill/dist/
+15:44:03 [build] adapter: @astrojs/cloudflare
+15:44:03 [build] Collecting build info...
+15:44:03 [build] ✓ Completed in 373ms.
+15:44:03 [build] Building server entrypoints...
+15:44:08 [vite] ✓ built in 4.09s
+15:44:08 [build] ✓ Completed in 4.11s.
+
+ building client (vite) 
+15:44:08 [vite] transforming...
+15:44:08 [vite] ✓ 7 modules transformed.
+15:44:08 [WARN] [vite] Generated an empty chunk: "PurchaseModal.astro_astro_type_script_index_0_lang".
+15:44:08 [vite] rendering chunks...
+15:44:08 [vite] computing gzip size...
+15:44:08 [vite] dist/_astro/_id_.astro_astro_type_script_index_0_lang.DrhxCir9.js  9.34 kB │ gzip: 2.69 kB
+15:44:08 [vite] ✓ built in 50ms
+
+ prerendering static routes 
+15:44:08 ✓ Completed in 17ms.
+
+15:44:08 [build] Rearranging server assets...
+15:44:08 [build] Server built in 4.59s
+15:44:08 [build] Complete!
